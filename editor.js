@@ -324,14 +324,21 @@
   }
   byId('clear').onclick = () => clearDrawing(pixels.length);
   sizeInput.onchange = () => clearDrawing(Number(sizeInput.value));
+  function hasUnsavedEdit() {
+    return nameInput.value !== initial.name || rows().join() !== initial.colors.join();
+  }
   byId('leave-editor').onclick = async () => {
-    const changed = nameInput.value !== initial.name || rows().join() !== initial.colors.join();
-    if (!changed || await confirmEdit('저장하지 않은 편집 내용을 버리고 닫을까요?')) editor.close();
+    if (!hasUnsavedEdit() || await confirmEdit('저장하지 않은 편집 내용을 버리고 닫을까요?')) editor.close();
   };
   editor.oncancel = event => {
     event.preventDefault();
     byId('leave-editor').click();
   };
+
+  // 새로고침하거나 탭을 닫을 때도 그리던 그림을 잃지 않게 브라우저의 확인 창을 띄운다.
+  window.addEventListener('beforeunload', event => {
+    if (editor.open && hasUnsavedEdit()) event.preventDefault();
+  });
 
   byId('preview').onclick = () => {
     const item = puzzleCode.puzzle('미리보기', rows());

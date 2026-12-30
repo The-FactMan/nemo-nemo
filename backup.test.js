@@ -39,10 +39,16 @@ test('기본 기록과 설정, 받은 그림과 임시 저장을 그대로 복�
   assert.deepEqual(JSON.parse(library), backup.library);
 });
 
-test('손상된 파일과 누락된 판, 유효하지 않은 보관함은 거부한다', () => {
+test('퍼즐을 추가하기 전에 만든 백업도 복원한다', () => {
+  const backup = sample();
+  backup.progress.games.pop();
+  assert.deepEqual(parseBackup(JSON.stringify(backup)), backup);
+});
+
+test('손상된 파일과 모르는 퍼즐, 유효하지 않은 보관함은 거부한다', () => {
   assert.throws(() => parseBackup('{'));
   for (const damage of [
-    b => b.version++, b => b.progress.games.pop(), b => b.progress.games[2].id = 'x',
+    b => b.version++, b => b.progress.games = [], b => b.progress.games[2].id = 'x',
     b => b.progress.games[2].board[0][0] = 9, b => b.progress.stats.time = -1,
     b => b.library[0].colors = ['?'], b => b.library[0].progress.id = 'x',
     b => b.library[1].draft = false, b => b.library = null,

@@ -34,9 +34,10 @@ function parseBackup(text) {
   if (data?.format !== 'nemo-logic' || data.version !== 1) throw new Error('지원하지 않는 백업 형식이나 버전이에요.');
   const games = data.progress?.games;
   const ids = new Set(puzzles.map(p => p.picture.join('/')));
-  if (!Array.isArray(games) || games.length !== ids.size || !data.progress.stats
+  // 퍼즐을 추가하기 전의 백업에는 새 퍼즐이 없다. 불러오면 그 퍼즐은 시작 전이 된다.
+  if (!Array.isArray(games) || !data.progress.stats
     || games.some(game => !ids.has(game?.id) || !('hintCount' in game) || !('unassisted' in game))
-    || !check(data.progress)) throw new Error('기본 퍼즐이나 기록이 누락됐거나 손상됐어요.');
+    || !check(data.progress)) throw new Error('기본 퍼즐의 기록이 손상됐거나 이 게임에 없는 퍼즐이 들어 있어요.');
   validateLibrary(data.library, true);
   return data;
 }
@@ -82,7 +83,9 @@ if (typeof module !== 'undefined') {
 
   function summary(progress, library) {
     const completed = progress.games.filter(game => game.best !== null).length;
-    return `완료 ${completed}개 · 보관함 ${library.length}개 · 누적 ${formatTime(progress.stats.time)}`;
+    const missing = PUZZLES.length - progress.games.length;
+    return `완료 ${completed}개 · 보관함 ${library.length}개 · 누적 ${formatTime(progress.stats.time)}`
+      + (missing ? ` · 기록이 없는 퍼즐 ${missing}개는 시작 전으로 표시` : '');
   }
 
   document.getElementById('export-backup').onclick = () => {
