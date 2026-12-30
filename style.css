@@ -1,0 +1,123 @@
+:root {
+  color-scheme: light;
+  --background: #eef1f4;
+  --ink: #1f2f46;
+  --muted: #5b6878;
+  --line: #b9c3cf;
+  --accent: #c8452d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 32px 16px;
+}
+
+h1 { margin: 0 0 16px; font-size: 28px; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+button, select {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover, select:hover { border-color: var(--ink); }
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+
+/* 완성 문구가 나타날 때 판이 아래로 밀리지 않게 자리를 미리 잡아 둔다 */
+#message { min-height: 28px; margin: 12px 0; font-size: 18px; font-weight: bold; color: var(--accent); }
+
+#board {
+  margin: 0 auto 24px;
+  --cell: min(40px, calc((100vw - 120px) / var(--size)));
+  display: grid;
+  grid-template-columns: auto repeat(var(--size), var(--cell));
+  width: fit-content;
+  user-select: none;
+}
+
+.hint { display: flex; gap: 6px; font-weight: bold; font-size: 15px; line-height: 1.3; }
+.hint.row { align-items: center; justify-content: flex-end; padding-right: 8px; }
+.hint.column { flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; padding-bottom: 6px; }
+.hint.done { color: #8793a1; font-weight: normal; text-decoration: line-through; }
+
+.cell {
+  width: var(--cell);
+  height: var(--cell);
+  padding: 0;
+  border: 0 solid var(--line);
+  border-width: 0 1px 1px 0;
+  border-radius: 0;
+  background: #fff;
+}
+.cell:hover { background: #dde5ee; }
+.cell:focus-visible { position: relative; z-index: 1; }
+
+/* 바깥 테두리와 5칸마다 굵은 선. 큰 판에서 칸을 세기 쉽게 한다. */
+.cell.first-row { border-top: 2px solid var(--ink); }
+.cell.first-column { border-left: 2px solid var(--ink); }
+.cell.thick-right { border-right: 2px solid var(--ink); }
+.cell.thick-bottom { border-bottom: 2px solid var(--ink); }
+
+.cell.filled { background: var(--ink); }
+.cell.filled:hover { background: #35496a; }
+
+.cell.marked {
+  background-image:
+    linear-gradient(45deg, transparent 47%, var(--muted) 47% 53%, transparent 53%),
+    linear-gradient(-45deg, transparent 47%, var(--muted) 47% 53%, transparent 53%);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 45% 45%;
+}
+
+/* 완성하면 X 표시를 감춰 그림만 보이게 한다 */
+#board.solved .cell { cursor: default; }
+#board.solved .cell.marked { background-image: none; }
+
+.help { max-width: 480px; margin-top: 24px; font-size: 14px; color: var(--muted); }
+.help p { margin: 0 0 8px; }
+.help dl { margin: 0; }
+.help dl div { display: flex; gap: 12px; }
+.help dt { flex: 0 0 90px; font-weight: bold; }
+.help dd { margin: 0; }
+
+dialog { border: 1px solid var(--line); border-radius: 8px; padding: 24px; color: inherit; }
+dialog::backdrop { background: rgb(31 47 70 / 45%); }
+dialog p { margin: 0 0 16px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+main { width: 512px; }
+#message { text-align: center; }
+#next { margin: 0 auto 12px; }
+#next:not([hidden]) { display: block; }
+.cell { touch-action: none; }
+.cell.active:not(.filled) { background-color: #dcecf9; }
+.cell.active.filled { background-color: #365679; }
+.hint.active { background: #ccdfef; color: #173957; font-weight: bold; }
+.cell.error { box-shadow: inset 0 0 0 3px #ec593a; border-radius: 25%; }
+.tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
+.tools button { padding: 9px 2px; font-size: 15px; }
+.tools [aria-pressed="true"] { background: var(--ink); color: white; border-color: var(--ink); }
+button:disabled { opacity: .55; cursor: default; border-color: var(--line); }
+.auto { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 6px 0; }
+.auto input { width: 18px; height: 18px; accent-color: var(--ink); }
