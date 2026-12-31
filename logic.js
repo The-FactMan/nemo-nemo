@@ -79,6 +79,34 @@ function lineCandidates(size, hint) {
   return lines;
 }
 
+function matchingLines(cells, hint) {
+  return lineCandidates(cells.length, hint).filter(line =>
+    cells.every((cell, i) => cell === EMPTY || (cell === FILLED) === (line[i] === FILLED)));
+}
+
+function completedGroups(cells, hint) {
+  if (isSameHint(getLineHint(cells), hint)) return hint.map(() => true);
+  const done = hint.map(() => false);
+  if (hint.length === 1 || !cells.includes(FILLED)) return done;
+
+  // 같은 길이의 묶음도 구별하려면 가능한 모든 배치에서 순서와 시작점이 같아야 한다.
+  const starts = [];
+  matchingLines(cells, hint).forEach((line, index) => {
+    let cursor = 0;
+    hint.forEach((length, group) => {
+      const start = line.indexOf(FILLED, cursor);
+      if (index === 0) {
+        starts[group] = start;
+        done[group] = cells.slice(start, start + length).every(cell => cell === FILLED);
+      } else if (starts[group] !== start) {
+        done[group] = false;
+      }
+      cursor = start + length + 1;
+    });
+  });
+  return done;
+}
+
 // 힌트에 맞는 답의 개수를 센다. 하나뿐인지만 알면 되므로 2개를 찾으면 멈춘다.
 function countSolutions(hints, deadline = Infinity) {
   const size = hints.rows.length;
@@ -142,8 +170,7 @@ function analyzeBoard(board, hints) {
   [...hints.rows, ...hints.columns].forEach((hint, index) => {
     const horizontal = index < size;
     const cells = horizontal ? board[index] : board.map(row => row[index - size]);
-    const candidates = lineCandidates(size, hint).filter(line =>
-      cells.every((cell, i) => cell === EMPTY || (cell === FILLED) === (line[i] === FILLED)));
+    const candidates = matchingLines(cells, hint);
     if (!candidates.length) conflicts.push(index);
     if (step || conflicts.length) return;
     const offset = cells.findIndex((cell, i) => cell === EMPTY
@@ -260,7 +287,7 @@ if (typeof module !== 'undefined') {
     EMPTY, FILLED, MARKED,
     markCompletedLines, isMistake,
     formatTime, bestTime, validSave,
-    lineCandidates, solveByLogic, countSolutions,
+    completedGroups, lineCandidates, solveByLogic, countSolutions,
     analyzeBoard,
     localDay, dailyIndex, completeDay, currentStreak, getStats, achievements, randomUnfinished,
     getLineHint, getHints, isSameHint, isSolved, pictureToBoard, createEmptyBoard,

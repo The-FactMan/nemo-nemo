@@ -6,11 +6,23 @@ const {
   EMPTY, FILLED, MARKED,
   markCompletedLines, isMistake,
   formatTime, bestTime, validSave,
-  lineCandidates, solveByLogic, countSolutions,
+  completedGroups, lineCandidates, solveByLogic, countSolutions,
   analyzeBoard,
   localDay, dailyIndex, completeDay, currentStreak, getStats, achievements, randomUnfinished,
   getLineHint, getHints, isSameHint, isSolved, pictureToBoard, createEmptyBoard,
 } = require('./logic.js');
+
+test('취소선은 위치가 확정되고 전부 칠한 묶음에만 표시한다', () => {
+  const groups = (line, hint) => completedGroups([...line].map(c =>
+    c === '#' ? FILLED : c === 'X' ? MARKED : EMPTY), hint);
+  assert.deepEqual(groups('..X####X..', [2, 4, 2]), [false, true, false]);
+  assert.deepEqual(groups('..X###.X..', [2, 4, 2]), [false, false, false]);
+  assert.deepEqual(groups('...##......', [2, 2, 2]), [false, false, false]);
+  assert.deepEqual(groups('...##...XXX', [2, 2, 2]), [false, true, false]);
+  assert.deepEqual(groups('###..', [2, 1]), [false, false]);
+  assert.deepEqual(groups('##..#', [2, 1]), [true, true]);
+  assert.deepEqual(groups('.....', [0]), [true]);
+});
 
 test('그림 60개의 색상과 원본 마스크가 일치한다', () => {
   for (const { colors, picture } of PUZZLES) {

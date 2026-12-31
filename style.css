@@ -107,7 +107,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .hint { display: flex; gap: 6px; font-weight: bold; font-size: 15px; line-height: 1.3; }
 .hint.row { align-items: center; justify-content: flex-end; padding-right: 8px; }
 .hint.column { flex-direction: column; align-items: center; justify-content: flex-end; gap: 0; padding-bottom: 6px; }
-.hint.done { color: var(--muted); font-weight: normal; text-decoration: line-through; }
+.hint span.done { color: var(--muted); text-decoration: line-through; }
 #board.large .hint { font-size: clamp(11px, 3.2vw, 14px); line-height: 1.15; gap: 2px; }
 #board.large .hint.row { gap: 5px; padding-right: 4px; }
 

@@ -337,9 +337,13 @@ function openPuzzle(index, customGame = null) {
   saveProgress();
 }
 
+function updateHint(element, cells, hint) {
+  completedGroups(cells, hint).forEach((done, i) =>
+    element.children[i].classList.toggle('done', done));
+}
+
 function render() {
   const board = activeGame.board;
-  const hints = getHints(board);
   const solved = isSolved(board, answerHints);
 
   let errors = 0;
@@ -354,9 +358,9 @@ function render() {
     element.setAttribute('aria-label', `${row + 1}행 ${column + 1}열 ${CELL_LABELS[cell]}`);
   }));
   rowHintElements.forEach((element, i) =>
-    element.classList.toggle('done', isSameHint(hints.rows[i], answerHints.rows[i])));
+    updateHint(element, board[i], answerHints.rows[i]));
   columnHintElements.forEach((element, i) =>
-    element.classList.toggle('done', isSameHint(hints.columns[i], answerHints.columns[i])));
+    updateHint(element, board.map(row => row[i]), answerHints.columns[i]));
 
   const history = activeGame.history;
   undoButton.disabled = !history.undo.length;
