@@ -11,56 +11,64 @@
   <main>
     <header>
       <h1><span class="logo" aria-hidden="true"></span>네모네모로직</h1>
+      <nav class="features" aria-label="도전과 수집">
+        <button id="today">오늘의 퍼즐</button>
+        <button id="random">랜덤</button>
+        <button data-dialog="gallery">도감</button>
+        <button data-dialog="statistics">통계·업적</button>
+        <button id="library-button">내 퍼즐</button>
+      </nav>
       <button data-dialog="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3q-1 .5-1 2M12 17h.01"/></svg>도움말</button>
       <button data-dialog="settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4M12 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M17 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></svg>설정</button>
     </header>
-    <nav class="features" aria-label="도전과 수집">
-      <button id="today">오늘의 퍼즐</button>
-      <button id="random">랜덤</button>
-      <button data-dialog="gallery">도감</button>
-      <button data-dialog="statistics">통계·업적</button>
-      <button id="library-button">내 퍼즐</button>
-    </nav>
     <p id="notice" role="status" hidden></p>
-    <div class="toolbar">
-      <strong id="stage"></strong><span id="size"></span>
-      <button data-dialog="stages"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>스테이지 선택</button>
+    <div class="workspace">
+      <section class="play" aria-label="퍼즐판">
+        <div class="toolbar">
+          <strong id="stage"></strong><span id="size"></span>
+          <button data-dialog="stages"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>스테이지 선택</button>
+        </div>
+        <p id="save-warning" role="alert" hidden></p>
+        <p id="custom-warning" role="alert" hidden></p>
+        <div id="board-view" class="grid-view"><div id="board"></div></div>
+        <div class="status">
+          <p id="message" role="status"></p>
+          <button type="button" id="next" class="primary" hidden>다음 퍼즐</button>
+        </div>
+        <section id="hint-panel" hidden>
+          <p id="explanation" role="status"></p>
+          <div class="dialog-buttons">
+            <button id="try-hint">직접 풀기</button>
+            <button id="apply-hint" class="primary">힌트 적용</button>
+          </div>
+        </section>
+      </section>
+      <aside>
+        <div class="times">
+          <span>플레이 시간 <strong id="elapsed">00:00</strong></span>
+          <span>최고 기록 <strong id="best">–:–</strong></span>
+        </div>
+        <h2>풀이 도구</h2>
+        <div class="tools" role="group" aria-label="입력 도구">
+          <button data-tool="1" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>칠하기</button>
+          <button data-tool="2" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg>X 표시</button>
+          <button data-tool="0" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 20l-6-6L14 2l8 8-10 10H8zm-2-10 8 8m-3 2h11"/></svg>지우개</button>
+        </div>
+        <button id="continuous" aria-pressed="false">연속 칠하기 켜기</button>
+        <div class="tools">
+          <button id="undo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4L3 10l6 6M3 10h11q7 0 7 9"/></svg>실행 취소</button>
+          <button id="redo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4l6 6-6 6m6-6H10q-7 0-7 9"/></svg>다시 실행</button>
+          <button id="check"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 5 6M7 10l3 3 5-6"/></svg>오류 검사</button>
+        </div>
+        <h2>도움 받기</h2>
+        <div class="tools learning">
+          <button id="hint">힌트 <span id="hint-count">0회</span></button>
+          <button id="demo">풀이 시연</button>
+          <button id="tutorial">튜토리얼</button>
+        </div>
+        <button type="button" id="reset-button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg>다시 하기</button>
+      </aside>
     </div>
-    <div class="times">
-      <span>플레이 시간 <strong id="elapsed">00:00</strong></span>
-      <span>최고 기록 <strong id="best">–:–</strong></span>
-    </div>
-    <p id="save-warning" role="alert" hidden></p>
-    <p id="custom-warning" role="alert" hidden></p>
-    <div class="status">
-      <p id="message" role="status"></p>
-      <button type="button" id="next" class="primary" hidden>다음 퍼즐</button>
-    </div>
-    <div id="board-view" class="grid-view"><div id="board"></div></div>
-    <section id="hint-panel" hidden>
-      <p id="explanation" role="status"></p>
-      <div class="dialog-buttons">
-        <button id="try-hint">직접 풀기</button>
-        <button id="apply-hint" class="primary">힌트 적용</button>
-      </div>
-    </section>
-
-    <div class="tools" role="group" aria-label="입력 도구">
-      <button data-tool="1" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>칠하기</button>
-      <button data-tool="2" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19L19 5"/></svg>X 표시</button>
-      <button data-tool="0" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 20l-6-6L14 2l8 8-10 10H8zm-2-10 8 8m-3 2h11"/></svg>지우개</button>
-    </div>
-    <div class="tools">
-      <button id="undo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4L3 10l6 6M3 10h11q7 0 7 9"/></svg>실행 취소</button>
-      <button id="redo"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 4l6 6-6 6m6-6H10q-7 0-7 9"/></svg>다시 실행</button>
-      <button id="check"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M19 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 5 6M7 10l3 3 5-6"/></svg>오류 검사</button>
-    </div>
-    <div class="tools learning">
-      <button id="hint">힌트 <span id="hint-count">0회</span></button>
-      <button id="demo">풀이 시연</button>
-      <button id="tutorial">튜토리얼</button>
-    </div>
-    <button type="button" id="reset-button"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg>다시 하기</button>
   </main>
 
   <dialog id="library" class="studio" aria-labelledby="library-title">
@@ -214,7 +222,8 @@
         <div><dt>자동 저장</dt><dd>이 브라우저에 판과 기록, 설정을 저장해요. 브라우저 데이터를 지우면 사라져요. 실행 취소 내역은 새로고침하면 초기화돼요.</dd></div>
         <div><dt>클릭·터치</dt><dd>선택한 도구로 표시해요. 같은 표시를 다시 누르면 지워요.</dd></div>
         <div><dt>오른쪽 클릭</dt><dd>빈칸이라고 X 표시</dd></div>
-        <div><dt>누른 채 끌기</dt><dd>가로나 세로로 여러 칸을 표시해요. 화면은 판 밖에서 스크롤해요.</dd></div>
+        <div><dt>누른 채 끌기</dt><dd>마우스로 가로나 세로로 끌면 여러 칸을 표시해요.</dd></div>
+        <div><dt>손가락으로 밀기</dt><dd>판 위에서 밀면 스크롤해요. 여러 칸을 표시하려면 연속 칠하기를 켜세요. 끄면 다시 스크롤할 수 있어요.</dd></div>
         <div><dt>숫자 취소선</dt><dd>현재 줄에서 위치가 확정되고 모두 칠한 묶음마다 숫자에 선이 그어져요.</dd></div>
         <div><dt>키보드</dt><dd>방향키로 이동, Space로 칠하기, X로 표시</dd></div>
         <div><dt>되돌리기</dt><dd>Ctrl+Z로 한 번의 드래그와 자동 X를 함께 취소하고 Ctrl+Y로 다시 실행해요.</dd></div>

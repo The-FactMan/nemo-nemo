@@ -31,6 +31,7 @@ let cellElements;
 let rowHintElements;
 let columnHintElements;
 let drag = null;
+let pendingTap = null;
 let tool = FILLED;
 let answer;
 let checking = false;
@@ -389,6 +390,7 @@ function getNextCell(cell, mark) {
 }
 
 function finishDrag() {
+  pendingTap = null;
   if (!drag) return;
   const { before, to } = drag;
   drag = null;
@@ -428,26 +430,50 @@ function focusCell(row, column) {
   cellElements[row][column].focus();
 }
 
+const continuousButton = document.getElementById('continuous');
+continuousButton.onclick = () => {
+  const enabled = boardElement.classList.toggle('continuous');
+  continuousButton.setAttribute('aria-pressed', String(enabled));
+  continuousButton.textContent = enabled ? '연속 칠하기 끄기' : '연속 칠하기 켜기';
+};
+
 boardElement.addEventListener('pointerdown', (event) => {
+  if (!event.isPrimary) {
+    pendingTap = null;
+    return;
+  }
   const position = getCellPosition(event.target);
   if (!position || (event.button !== 0 && event.button !== 2)) return;
   if (isSolved(activeGame.board, answerHints)) return;
   if (drag) return;
-  const { row, column } = position;
+  const mark = event.button === 2 ? MARKED : tool;
+  // 스크롤인지 알기 전에 첫 칸을 바꾸면 기록과 자동 X까지 남을 수 있다.
+  if (event.pointerType === 'touch' && !boardElement.classList.contains('continuous')) {
+    pendingTap = { position, mark, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+    return;
+  }
+  startDrag(position, mark, event.pointerId);
+});
+
+function startDrag({ row, column }, mark, pointerId) {
   clearHint();
   const from = activeGame.board[row][column];
-  const mark = event.button === 2 ? MARKED : tool;
   if (from !== getNextCell(from, mark)) {
     activeGame.record.elapsed ??= 0;
     resumeClock();
   }
   checking = false;
   drag = { row, column, from, to: getNextCell(from, mark), erase: mark === EMPTY,
-    before: snapshot(), pointerId: event.pointerId };
+    before: snapshot(), pointerId };
   applyDrag(row, column);
-});
+}
+
+function movedFromTap(event) {
+  return Math.hypot(event.clientX - pendingTap.x, event.clientY - pendingTap.y) > 8;
+}
 
 window.addEventListener('pointermove', event => {
+  if (pendingTap?.pointerId === event.pointerId && movedFromTap(event)) pendingTap = null;
   if (!drag || drag.pointerId !== event.pointerId) return;
   if (!event.buttons) return finishDrag();
   const position = getCellPosition(document.elementFromPoint(event.clientX, event.clientY));
@@ -456,6 +482,11 @@ window.addEventListener('pointermove', event => {
 
 for (const type of ['pointerup', 'pointercancel']) {
   window.addEventListener(type, event => {
+    if (pendingTap?.pointerId === event.pointerId) {
+      const tap = pendingTap;
+      if (type === 'pointerup' && !movedFromTap(event)) startDrag(tap.position, tap.mark, tap.pointerId);
+      pendingTap = null;
+    }
     if (drag?.pointerId === event.pointerId) finishDrag();
     if (event.pointerType === 'touch') highlight();
   });
