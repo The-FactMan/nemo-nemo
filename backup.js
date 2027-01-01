@@ -74,7 +74,19 @@ if (typeof module !== 'undefined') {
   const file = document.getElementById('backup-file');
   const status = document.getElementById('backup-status');
   const confirmation = document.getElementById('restore-dialog');
+  const settings = document.getElementById('settings');
   let pending = null;
+  let reading = null;
+
+  function cancelRead() {
+    if (reading) status.textContent = '';
+    reading = null;
+  }
+  document.querySelector('[data-dialog="settings"]').addEventListener('click', cancelRead);
+  settings.addEventListener('close', () => {
+    // 이전 창의 닫기 이벤트가 새 창에서 시작한 읽기까지 취소하지 않게 한다.
+    if (!settings.open) cancelRead();
+  });
 
   function report(error) {
     status.textContent = error instanceof SyntaxError ? '파일이나 저장 데이터가 올바른 JSON이 아니에요.'
@@ -114,12 +126,15 @@ if (typeof module !== 'undefined') {
   file.onchange = async () => {
     const selected = file.files[0];
     if (!selected) return;
+    reading = selected;
     file.value = '';
     status.textContent = '기록과 그림을 검사하고 있어요.';
     try {
       if (selected.size > 20 * 1024 * 1024) throw new Error('20MB 이하의 백업 파일을 선택하세요.');
-      const data = parseBackup(await selected.text());
-      if (!document.getElementById('settings').open) return;
+      const text = await selected.text();
+      // 창을 닫거나 다른 파일을 선택한 뒤 도착한 결과는 복원 대상으로 쓰지 않는다.
+      if (reading !== selected || !settings.open) return;
+      const data = parseBackup(text);
       const before = snapshotStorage(localStorage);
       let current;
       try {
@@ -135,7 +150,9 @@ if (typeof module !== 'undefined') {
       confirmation.returnValue = '';
       confirmation.showModal();
     } catch (error) {
-      report(error);
+      if (reading === selected && settings.open) report(error);
+    } finally {
+      if (reading === selected) reading = null;
     }
   };
   confirmation.onclose = () => {

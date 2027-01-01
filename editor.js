@@ -156,34 +156,92 @@
   byId('create').onclick = () => edit();
   byId('import').onclick = () => transfer();
 
-  function transfer(entry) {
+  function drawQR(canvas, link) {
+    const grid = qrMatrix(link);
+    // 네 면에 네 칸씩 여백을 두고 정수 배율로 그려 경계가 흐려지지 않게 한다.
+    const scale = 8;
+    canvas.width = canvas.height = (grid.length + 8) * scale;
+    const context = canvas.getContext('2d');
+    context.fillStyle = 'white';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = 'black';
+    grid.forEach((row, y) => row.forEach((dark, x) => {
+      if (dark) context.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale);
+    }));
+  }
+
+  function transfer(entry, incoming = '') {
     const dialog = byId('transfer');
     const field = byId('share-code');
     const message = byId('transfer-message');
     const action = byId('transfer-action');
+    const options = byId('share-options');
+    const canvas = byId('share-qr');
+    options.hidden = !entry;
+    canvas.hidden = true;
+    field.hidden = false;
     field.readOnly = !!entry;
+    field.setAttribute('aria-label', '공유 코드 또는 링크');
+    field.value = incoming;
+    byId('transfer-title').textContent = entry ? '퍼즐 공유' : '코드 입력';
+    action.textContent = '검사 후 저장';
+    message.textContent = '검사를 통과하면 받은 퍼즐에 저장해요.';
     try {
-      field.value = entry ? puzzleCode.encode(entry) : '';
+      if (entry) {
+        const code = puzzleCode.encode(entry);
+        const link = puzzleCode.shareLink(code, location.href);
+        const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+        const buttons = [...options.children];
+        buttons.forEach((button, index) => {
+          button.onclick = () => {
+            buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+            field.value = index === 2 ? code : link;
+            field.hidden = index === 1;
+            canvas.hidden = !field.hidden;
+            action.textContent = index === 2 ? '코드 복사' : '링크 복사';
+            message.textContent = '이름과 정답 그림이 포함돼요. 플레이 기록은 공유되지 않아요.';
+            if (index !== 2 && local) message.textContent += ' 로컬 주소는 이 기기에서만 열려요.';
+            if (index !== 2 && location.protocol === 'file:') message.textContent += ' 공개 사이트 주소로 열려요.';
+            if (index === 1) {
+              try {
+                drawQR(canvas, link);
+              } catch (error) {
+                canvas.hidden = true;
+                field.hidden = false;
+                message.textContent = error.message;
+              }
+            }
+          };
+        });
+        buttons[location.protocol === 'file:' ? 2 : 0].click();
+      } else if (incoming) {
+        const item = puzzleCode.decode(incoming);
+        byId('transfer-title').textContent = '공유받은 퍼즐';
+        message.textContent = `${item.name} · ${item.colors.length}×${item.colors.length} 퍼즐을 보관함에 저장할까요?`;
+        field.readOnly = true;
+        field.hidden = true;
+      }
     } catch (error) {
-      (editor.open ? validation : byId('library-message')).textContent = errorText(error);
-      return;
+      if (entry) {
+        (editor.open ? validation : byId('library-message')).textContent = errorText(error);
+        return;
+      }
+      message.textContent = errorText(error);
     }
-    byId('transfer-title').textContent = entry ? '공유 코드' : '코드 입력';
-    message.textContent = entry ? '퍼즐 이름과 그림만 들어 있어요. 복사한 코드를 전달하세요.' : '검사를 통과하면 받은 퍼즐에 저장해요.';
-    action.textContent = entry ? '코드 복사' : '검사 후 저장';
     action.onclick = async () => {
       if (entry) {
-        field.select();
         try {
           await navigator.clipboard.writeText(field.value);
-          message.textContent = '코드를 복사했어요.';
+          message.textContent = field.value.startsWith('NEMO1.') ? '코드를 복사했어요.' : '링크를 복사했어요.';
         } catch {
-          message.textContent = '자동 복사가 막혔어요. 선택한 코드를 직접 복사하세요.';
+          field.hidden = false;
+          field.select();
+          message.textContent = '자동 복사가 막혔어요. 선택한 내용을 직접 복사하세요.';
         }
         return;
       }
       try {
-        const { name, colors } = puzzleCode.decode(field.value);
+        const { name, colors } = puzzleCode.readShare(field.value);
         const duplicate = entries.some(item => item.received && item.name === name && item.colors.join() === colors.join());
         if (!duplicate) writeLibrary([...entries, { name, colors, received: true, draft: false }]);
         received = true;
@@ -194,7 +252,7 @@
       }
     };
     dialog.showModal();
-    field.focus();
+    if (!field.hidden) field.focus();
   }
 
   function rows() {
@@ -384,4 +442,19 @@
   byId('save').onclick = () => save(false);
   byId('save-play').onclick = () => save(true);
   byId('share').onclick = () => transfer({ name: nameInput.value, colors: rows() });
+
+  function openSharedPuzzle() {
+    if (!location.hash.startsWith('#puzzle=')) return;
+    if (document.querySelector('dialog[open]') || originalGame) {
+      announce('열려 있는 창이나 가설을 마친 뒤 내 퍼즐에서 링크를 입력하세요.');
+      return;
+    }
+    const code = location.hash.slice(8);
+    byId('library-button').click();
+    if (!library.open) return;
+    transfer(null, code);
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  window.addEventListener('hashchange', openSharedPuzzle);
+  openSharedPuzzle();
 })();

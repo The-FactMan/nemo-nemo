@@ -39,6 +39,15 @@ test('기본 기록과 설정, 받은 그림과 임시 저장을 그대로 복�
   assert.deepEqual(JSON.parse(library), backup.library);
 });
 
+test('즐겨찾기와 일일 달력의 완료 날짜를 함께 복원한다', () => {
+  const backup = sample();
+  backup.progress.games[2].favorite = true;
+  Object.assign(backup.progress.stats, { trackingFrom: 19995, days: [19995, 19999, 20000] });
+  const store = storage();
+  restoreBackup(store, snapshotStorage(store), parseBackup(JSON.stringify(backup)));
+  assert.deepEqual(JSON.parse(snapshotStorage(store)[0]), backup.progress);
+});
+
 test('퍼즐을 추가하기 전에 만든 백업도 복원한다', () => {
   const backup = sample();
   backup.progress.games.pop();

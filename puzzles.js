@@ -1768,5 +1768,194 @@ const PUZZLES = [
   },
 ];
 
+// 추가 팩은 색상 원본에서 정답을 만들어 색과 칠할 칸이 어긋나지 않게 한다.
+function addPackPuzzle(name, category, difficulty, colors) {
+  const picture = colors.map(row => row.replace(/[^.]/g, '#'));
+  PUZZLES.push({ name, category, difficulty, colors, picture });
+}
+
+addPackPuzzle('진주 조개', '바다 탐험', '고급', [
+  '....................',
+  '.......pp..pp.......',
+  '.....pppppppppp.....',
+  '....ppprpppprppp....',
+  '....ppprpppprppp....',
+  '...pppprpppprpppp...',
+  '..ppprppprpppprppp..',
+  '..ppprppprppprpppp..',
+  '..pppprpwwwwprpppp..',
+  '...ppprwwwwwwrppp...',
+  '...pprwwwwwllrpp....',
+  '....prwwwwlllrp.....',
+  '....ddwwllllldd.....',
+  '...ddrrrrrrrrrrdd...',
+  '...drrpppppppprrd...',
+  '....drrpppppprrd....',
+  '.....ddrrrrrrdd.....',
+  '.......dddddd.......',
+  '....................',
+  '....................',
+]);
+
+addPackPuzzle('등대', '바다 탐험', '고급', [
+  '.........nn.........',
+  '........rrrr........',
+  '.......rrrrrr.......',
+  '......dddddddd......',
+  '.......nwyynw.......',
+  '.yyyy..nwyynw..yyyy.',
+  '.....nnnnnnnnnn.....',
+  '.......wwwwww.......',
+  '.......wwnnww.......',
+  '.......rrrrrr.......',
+  '.......rrrrrr.......',
+  '......wwwwwwww......',
+  '......wwwnnwww......',
+  '......rrrrrrrr......',
+  '......rrrrrrrr......',
+  '.....wwwwnnwwww.....',
+  '.....wwwwnnwwww.....',
+  '...hhhhhhhhhhhhhh...',
+  '.ffaaaaaffffaaaaaff.',
+  '....................',
+]);
+
+addPackPuzzle('심해 잠수정', '바다 탐험', '전문', [
+  '.........................',
+  '.........................',
+  '..........nnnnnn.........',
+  '..........nnnnnn.........',
+  '..........sssnnn.........',
+  '..........sss............',
+  '..........sss............',
+  '........oyyyyyyyo........',
+  '.......yyyyyyyyyyyyy.....',
+  'rr...yyyynyyyyyyynyyyy...',
+  'rr..yyynnannyyynnannyyy..',
+  'rrnnnyynwwanyyynwwanyyy..',
+  'rrnnnynaaaaanynaaaaanyyy.',
+  'rrnnnyynaaanyyynaaanyyyo.',
+  'rrnnnyynnannyyynnannyyyo.',
+  'rr..oyyyynyyyyyyynyyyyo..',
+  'rr...ooyyyyyyyyyyyyyoo...',
+  '......ooooooyyyoooooo....',
+  '........ooooooooooo......',
+  '.........nn.ooonn........',
+  '.........nn....nn........',
+  '......nnnnnnnnnnnnnn.....',
+  '.........................',
+  '.........................',
+  '.........................',
+]);
+
+addPackPuzzle('마법 물약', '마법 공방', '고급', [
+  '....................',
+  '.......bbbbbb.......',
+  '.......tttttt.......',
+  '......llllllll......',
+  '.......aaaaaa.......',
+  '........laal........',
+  '........laal........',
+  '........laal........',
+  '.......laaaal.......',
+  '......laaaaaal......',
+  '.....laaaaaaaal.....',
+  '....lavvvvvvval.....',
+  '...lavvvvvvvvvval...',
+  '...lavvvvpvvvval....',
+  '...lavvpvvvvvvval...',
+  '...lavvvvvvvvvval...',
+  '...lavvvvvvvvval....',
+  '....laauuuuuuaal....',
+  '.....aaaaaaaaaa.....',
+  '....................',
+]);
+
+addPackPuzzle('별빛 모자', '마법 공방', '전문', [
+  '.........................',
+  '............vvv..........',
+  '............vvvvv........',
+  '............vvvvvv.......',
+  '............vvvvvvv......',
+  '..........vvvvv..........',
+  '.........vvvvvv..........',
+  '.........vvvvvvv.........',
+  '........vvvvyvvv.........',
+  '.........vvvyvvv.........',
+  '........vvyyyyyv.........',
+  '........vvvvyvvvv........',
+  '.......vvvvvyvvvv........',
+  '.......vvvvvvvvvvv.......',
+  '......vvvvvvvvvvvv.......',
+  '......ooooyyyyyoooo......',
+  '.....vooooybbbyoooo......',
+  '....vvooooyyyyyoooov.....',
+  '....nnnnnnnnnnnnnnnnn....',
+  '..vvvvvvvvvvvvvvvvvvvvv..',
+  '.vvvvvvvvvvvvvvvvvvvvvvv.',
+  '..nnnnnnnnnnnnnnnnnnnnn..',
+  '.....nnnnnnnnnnnnnnn.....',
+  '.........................',
+  '.........................',
+]);
+
+addPackPuzzle('수정 구슬', '마법 공방', '전문', [
+  '.........................',
+  '...........vvv...........',
+  '........vvaaavvvv........',
+  '.......aaaaaaaaavv.......',
+  '......aaalaaaaaaavv......',
+  '.....aalllllaaaaaavv.....',
+  '....ualwwwlllaaaaavvu....',
+  '....aaalllllaaaaaaavu....',
+  '....aaaaalaaaaaaaaavv....',
+  '...uaaaaaaaaawaaaaavvu...',
+  '...uvaaaaaaaawaaaavvvu...',
+  '...uuaaaaaaaawaaaavvuu...',
+  '....uvaaaaawwwwwavvvu....',
+  '....uvvaaaaaawaavvvvu....',
+  '....uuvvvvaaawvvvvvuu....',
+  '.....uuvvvvvvwvvvvuu.....',
+  '......uuvvvvvvvvvuu......',
+  '.......uuuuvvvuuuu.......',
+  '........yyyyyyyyy........',
+  '........yyyyyyyyy........',
+  '.......bbbbbbbbbbb.......',
+  '.......bbbbbbbbbbb.......',
+  '.....oyyyyyyyyyyyyyo.....',
+  '.....ooooooooooooooo.....',
+  '.........................',
+]);
+
+// 왼쪽 위부터 가로 순으로 자른다. 각 조각도 그림 모양을 기준으로 따로 저장한다.
+const MOSAIC = [
+  '........rrrr........',
+  '.....orryyyyrro..aa.',
+  '.l..orryyyyyyrroaaaa',
+  'lll.orrryyyyrrro....',
+  '..orrroyyyyorrrro...',
+  '..orrro.yyyorrrro...',
+  '..orrr..yyyorrrro...',
+  '..orrroyyyyo..rro...',
+  '..orrroyyyyo.rrro...',
+  '...orroyyyyorrro....',
+  '.....rroyyyyorr.....',
+  '.....oroyyyyoro.....',
+  'gg....rooyyoor.....h',
+  'gg.....oooooo.....hh',
+  'g......b....b...hhhh',
+  'gg.....b....b....hhh',
+  'ggg....tttttt.h.hhhh',
+  'gggg...bbbbbbhhhhhhh',
+  'ggggg..bbbbbhhhhhhhh',
+  'ggggg......hhhhhhhhh',
+];
+for (let i = 0; i < 16; i++) {
+  const top = Math.floor(i / 4) * 5;
+  const left = (i % 4) * 5;
+  const colors = MOSAIC.slice(top, top + 5).map(row => row.slice(left, left + 5));
+  addPackPuzzle('새벽 비행 ' + (i + 1), '큰 그림', '조각', colors);
+}
+
 // 브라우저에는 module이 없다. Node로 테스트할 때만 내보낸다.
-if (typeof module !== 'undefined') module.exports = { PUZZLES, PALETTE };
+if (typeof module !== 'undefined') module.exports = { PUZZLES, PALETTE, MOSAIC };

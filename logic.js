@@ -1,5 +1,6 @@
 const EMPTY = 0;
 const FILLED = 1;
+const NOTE = '?';
 const MARKED = 2; // 빈칸이라고 적어 둔 X 표시. 정답 판정에서는 빈칸과 같다.
 
 // 한 줄에서 이어서 칠한 칸의 개수를 센다. 칠한 칸이 없으면 [0]이다.
@@ -45,17 +46,22 @@ function createEmptyBoard(size) {
   return Array.from({ length: size }, () => Array(size).fill(EMPTY));
 }
 
+// 물음표는 메모이므로 정답과 대조하거나 다음 칸을 추론할 때는 미입력으로 본다.
+function isUndecided(cell) {
+  return cell === EMPTY || cell === NOTE;
+}
+
 function markCompletedLines(board, answerHints) {
   const hints = getHints(board);
   const rows = hints.rows.map((hint, i) => isSameHint(hint, answerHints.rows[i]));
   const columns = hints.columns.map((hint, i) => isSameHint(hint, answerHints.columns[i]));
   board.forEach((line, r) => line.forEach((cell, c) => {
-    if (cell === EMPTY && (rows[r] || columns[c])) line[c] = MARKED;
+    if (isUndecided(cell) && (rows[r] || columns[c])) line[c] = MARKED;
   }));
 }
 
 function isMistake(cell, answer) {
-  return cell !== EMPTY && (cell === FILLED) !== (answer === FILLED);
+  return !isUndecided(cell) && (cell === FILLED) !== (answer === FILLED);
 }
 
 // 묶음 사이에 빈칸 하나를 남기며 힌트에 맞는 배치만 만든다.
@@ -79,9 +85,9 @@ function lineCandidates(size, hint) {
   return lines;
 }
 
-function matchingLines(cells, hint) {
-  return lineCandidates(cells.length, hint).filter(line =>
-    cells.every((cell, i) => cell === EMPTY || (cell === FILLED) === (line[i] === FILLED)));
+function matchingLines(cells, hint, candidates = lineCandidates(cells.length, hint)) {
+  return candidates.filter(line =>
+    cells.every((cell, i) => isUndecided(cell) || (cell === FILLED) === (line[i] === FILLED)));
 }
 
 function completedGroups(cells, hint) {
@@ -164,16 +170,21 @@ function solveByLogic(hints) {
 
 // 실제 판에서는 미입력과 X가 다르다. 후보의 빈칸은 X에만 대응한다.
 function analyzeBoard(board, hints) {
+  return analyzeLines(board, hints);
+}
+
+function analyzeLines(board, hints, remaining) {
   const size = board.length;
   const conflicts = [];
   let step = null;
   [...hints.rows, ...hints.columns].forEach((hint, index) => {
     const horizontal = index < size;
     const cells = horizontal ? board[index] : board.map(row => row[index - size]);
-    const candidates = matchingLines(cells, hint);
+    const candidates = matchingLines(cells, hint, remaining?.[index]);
+    if (remaining) remaining[index] = candidates;
     if (!candidates.length) conflicts.push(index);
     if (step || conflicts.length) return;
-    const offset = cells.findIndex((cell, i) => cell === EMPTY
+    const offset = cells.findIndex((cell, i) => isUndecided(cell)
       && candidates.every(line => line[i] === candidates[0][i]));
     if (offset < 0) return;
     step = {
@@ -184,6 +195,20 @@ function analyzeBoard(board, hints) {
     };
   });
   return { step: conflicts.length ? null : step, conflicts };
+}
+
+function demoSteps(hints) {
+  const board = createEmptyBoard(hints.rows.length);
+  // 시연은 빈 판에서 한 방향으로만 진행하므로 탈락한 배치를 다시 만들 필요가 없다.
+  const remaining = [];
+  const steps = [];
+  while (!isSolved(board, hints)) {
+    const { step } = analyzeLines(board, hints, remaining);
+    if (!step) return null;
+    steps.push(step);
+    board[step.row][step.column] = step.value;
+  }
+  return steps;
 }
 
 function formatTime(milliseconds) {
@@ -202,12 +227,19 @@ function localDay(date = new Date()) {
 }
 
 function dailyIndex(day, count) {
-  // 17과 60은 서로소라 60개를 모두 거치면서 난이도가 섞인다.
+  // 17과 전체 개수가 서로소일 때 모든 퍼즐을 한 번씩 거치면서 난이도가 섞인다.
   return ((day * 17) % count + count) % count;
 }
 
+function dailyHistory(stats) {
+  // 이전 저장에는 마지막 연속 구간만 남아 있어 최고 연속 기록의 날짜는 추정하지 않는다.
+  return stats.days ?? Array.from({ length: stats.streak }, (_, i) => stats.last - stats.streak + 1 + i);
+}
+
 function completeDay(stats, day) {
-  if (stats.last === day) return;
+  stats.days ??= dailyHistory(stats);
+  if (stats.days.includes(day)) return;
+  stats.days.push(day);
   stats.streak = stats.last === day - 1 ? stats.streak + 1 : 1;
   stats.last = day;
   stats.longest = Math.max(stats.longest, stats.streak);
@@ -260,11 +292,19 @@ function validSave(data) {
     if (!stats || ![stats.time, stats.streak, stats.longest].every(n => Number.isSafeInteger(n) && n >= 0)
       || stats.longest < stats.streak || (stats.last !== null && !Number.isSafeInteger(stats.last))
       || (stats.last === null) !== (stats.streak === 0)) return false;
+    // 외부 백업의 잘못된 연속 일수로 복원 시 과도한 배열을 만들지 않는다.
+    if (stats.streak > 100000) return false;
+    if ('days' in stats || 'trackingFrom' in stats) {
+      if (!Number.isSafeInteger(stats.trackingFrom) || !Array.isArray(stats.days)
+        || !stats.days.every(Number.isSafeInteger) || new Set(stats.days).size !== stats.days.length
+        || (stats.days.at(-1) ?? null) !== stats.last || stats.days.length < stats.streak) return false;
+    }
   }
   for (const game of data.games) {
     if (typeof game?.id !== 'string' || ids.has(game.id)) return false;
     ids.add(game.id);
     const { board, elapsed, best } = game;
+    if ('favorite' in game && typeof game.favorite !== 'boolean') return false;
     if ('unassisted' in game && (typeof game.unassisted !== 'boolean' || (game.unassisted && best === null))) return false;
     if ('hintCount' in game && (!Number.isSafeInteger(game.hintCount) || game.hintCount < 0)) return false;
     const picture = game.id.split('/');
@@ -273,7 +313,7 @@ function validSave(data) {
       || !picture.every(row => row.length === size && /^[#.]+$/.test(row))
       || !Array.isArray(board) || board.length !== size
       || !board.every(row => Array.isArray(row) && row.length === size
-        && row.every(cell => [EMPTY, FILLED, MARKED].includes(cell)))) return false;
+        && row.every(cell => [EMPTY, FILLED, MARKED, NOTE].includes(cell)))) return false;
     if (elapsed === null && board.some(row => row.some(cell => cell !== EMPTY))) return false;
     if (isSolved(board, getHints(pictureToBoard(picture)))
       && (best === null || elapsed === null || best > elapsed)) return false;
@@ -284,12 +324,12 @@ function validSave(data) {
 // 브라우저에는 module이 없다. Node로 테스트할 때만 내보낸다.
 if (typeof module !== 'undefined') {
   module.exports = {
-    EMPTY, FILLED, MARKED,
+    EMPTY, FILLED, MARKED, NOTE,
     markCompletedLines, isMistake,
     formatTime, bestTime, validSave,
     completedGroups, lineCandidates, solveByLogic, countSolutions,
-    analyzeBoard,
-    localDay, dailyIndex, completeDay, currentStreak, getStats, achievements, randomUnfinished,
+    analyzeBoard, demoSteps,
+    localDay, dailyIndex, completeDay, currentStreak, dailyHistory, getStats, achievements, randomUnfinished,
     getLineHint, getHints, isSameHint, isSolved, pictureToBoard, createEmptyBoard,
   };
 }

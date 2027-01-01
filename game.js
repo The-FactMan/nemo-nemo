@@ -4,14 +4,14 @@ const stageList = document.getElementById('stage-list');
 const resetButton = document.getElementById('reset-button');
 const resetDialog = document.getElementById('reset-dialog');
 
-const CELL_LABELS = { [EMPTY]: '빈칸', [FILLED]: '칠함', [MARKED]: 'X 표시' };
+const CELL_LABELS = { [EMPTY]: '빈칸', [FILLED]: '칠함', [MARKED]: 'X 표시', [NOTE]: '임시 표시' };
 
 // 순서가 바뀌어도 같은 그림의 기록을 이어간다.
 const boards = PUZZLES.map(({ picture }) => createEmptyBoard(picture.length));
 const records = PUZZLES.map(({ picture }) => ({
-  id: picture.join('/'), elapsed: null, best: null, hintCount: 0, unassisted: false,
+  id: picture.join('/'), elapsed: null, best: null, hintCount: 0, unassisted: false, favorite: false,
 }));
-const stats = { time: 0, last: null, streak: 0, longest: 0 };
+const stats = { time: 0, last: null, streak: 0, longest: 0, trackingFrom: localDay(), days: [] };
 const todayButton = document.getElementById('today');
 const notice = document.getElementById('notice');
 let today = localDay();
@@ -26,6 +26,7 @@ let newRecord = false;
 
 let puzzleIndex = 0;
 let activeGame;
+let originalGame = null;
 let answerHints;
 let cellElements;
 let rowHintElements;
@@ -40,6 +41,8 @@ const undoButton = document.getElementById('undo');
 const redoButton = document.getElementById('redo');
 const checkButton = document.getElementById('check');
 const nextButton = document.getElementById('next');
+const viewMosaic = document.getElementById('view-mosaic');
+const pieces = PUZZLES.filter(puzzle => puzzle.category === '큰 그림');
 const autoMark = document.getElementById('auto');
 const hintPanel = document.getElementById('hint-panel');
 const hintButton = document.getElementById('hint');
@@ -75,6 +78,7 @@ function loadProgress() {
     boards[index] = game.board;
     records[index].elapsed = game.elapsed;
     records[index].best = game.best;
+    records[index].favorite = game.favorite ?? false;
     records[index].hintCount = game.hintCount ?? 0;
     // 이전 기록은 현재 판이 완성 상태이며 힌트 횟수가 명시된 경우만 인정한다.
     records[index].unassisted = game.unassisted ?? (game.hintCount === 0 &&
@@ -86,6 +90,8 @@ function loadProgress() {
     stats.last = data.stats.last;
     stats.streak = data.stats.streak;
     stats.longest = data.stats.longest;
+    stats.days = dailyHistory(data.stats);
+    stats.trackingFrom = data.stats.trackingFrom ?? localDay();
   }
   darkMode.checked = data.dark;
   autoMark.checked = data.auto;
@@ -134,7 +140,7 @@ function pauseClock() {
 
 function resumeClock() {
   if (startedAt === null && activeGame.record.elapsed !== null && !document.hidden
-    && !document.querySelector('dialog[open]') && !isSolved(activeGame.board, answerHints)) {
+    && !document.querySelector('dialog[open]') && (originalGame || !isSolved(activeGame.board, answerHints))) {
     startedAt = performance.now();
   }
   showTime();
@@ -152,7 +158,7 @@ function finishAction(restoring = false) {
   const record = activeGame.record;
   newRecord = false;
   notice.hidden = true;
-  if (isSolved(activeGame.board, answerHints)) {
+  if (!originalGame && isSolved(activeGame.board, answerHints)) {
     const before = achievements(records, PUZZLES, stats.longest);
     newRecord = record.best !== null && record.elapsed < record.best;
     record.best = bestTime(record.best, record.elapsed);
@@ -161,7 +167,7 @@ function finishAction(restoring = false) {
       if (record.hintCount === 0) record.unassisted = true;
       today = localDay();
       const rewards = [];
-      if (puzzleIndex === dailyIndex(today, PUZZLES.length) && stats.last !== today) {
+      if (puzzleIndex === dailyIndex(today, PUZZLES.length) && !stats.days.includes(today)) {
         completeDay(stats, today);
         rewards.push('오늘의 퍼즐 완료 · ' + stats.streak + '일 연속');
       }
@@ -174,6 +180,7 @@ function finishAction(restoring = false) {
   }
   checking = false;
   render();
+  if (boardElement.classList.contains('solved')) resultArt.parentElement.scrollIntoView({ block: 'nearest' });
   resumeClock();
   saveProgress();
 }
@@ -181,6 +188,56 @@ function finishAction(restoring = false) {
 function snapshot() {
   return activeGame.board.map(line => line.slice());
 }
+
+const mainView = document.querySelector('main');
+const trialBar = document.getElementById('trial-bar');
+const trialButton = document.getElementById('start-trial');
+const focusButton = document.getElementById('focus-mode');
+
+trialButton.onclick = () => {
+  finishDrag();
+  if (originalGame || isSolved(activeGame.board, answerHints)) return;
+  clearHint();
+  checking = false;
+  originalGame = activeGame;
+  // 판과 실행 취소 내역만 분리한다. 저장 대상은 원래 판이고 시간과 힌트 횟수는 공유한다.
+  activeGame = { ...originalGame, board: snapshot(), history: { undo: [], redo: [] } };
+  mainView.classList.add('trying');
+  trialBar.hidden = false;
+  render();
+  trialBar.scrollIntoView({ block: 'nearest' });
+};
+
+function endTrial(accept) {
+  finishDrag();
+  const draft = activeGame.board;
+  activeGame = originalGame;
+  originalGame = null;
+  mainView.classList.remove('trying');
+  trialBar.hidden = true;
+  if (accept) {
+    const before = snapshot();
+    activeGame.board.splice(0, draft.length, ...draft);
+    commit(before, false);
+  } else {
+    finishAction(true);
+  }
+  trialButton.focus({ preventScroll: true });
+}
+
+document.getElementById('accept-trial').onclick = () => endTrial(true);
+document.getElementById('discard-trial').onclick = () => endTrial(false);
+
+focusButton.onclick = () => {
+  const focused = mainView.classList.toggle('focused');
+  focusButton.setAttribute('aria-pressed', String(focused));
+  focusButton.querySelector('span').textContent = focused ? '집중 해제' : '집중 모드';
+  if (focused) document.querySelector('.toolbar').scrollIntoView({ block: 'start' });
+};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && mainView.classList.contains('focused')
+    && !document.querySelector('dialog[open]')) focusButton.click();
+});
 
 function commit(before, painted, reset = false) {
   const board = activeGame.board;
@@ -313,21 +370,32 @@ function openPuzzle(index, customGame = null) {
   const { picture, colors } = activeGame.puzzle;
   const size = picture.length;
   document.getElementById('size').textContent = size + '×' + size;
+  const info = document.getElementById('pack-info');
+  const pieceIndex = pieces.indexOf(activeGame.puzzle);
+  info.hidden = pieceIndex < 0 && size <= 15;
+  info.textContent = pieceIndex >= 0
+    ? `새벽 비행 · ${pieceIndex + 1}번째 조각 / ${pieces.length}`
+    : `${activeGame.puzzle.category} · ${activeGame.puzzle.difficulty} · 판 아래에서 확대할 수 있어요.`;
   answer = pictureToBoard(picture);
   answerHints = getHints(answer);
 
   rowHintElements = answerHints.rows.map((hint) => createHintElement(hint, 'row'));
   columnHintElements = answerHints.columns.map((hint) => createHintElement(hint, 'column'));
+  // 칸에 초점을 옮길 때 해당 줄의 숫자도 함께 읽을 수 있게 연결한다.
+  rowHintElements.forEach((element, i) => { element.id = 'row-clue-' + i; });
+  columnHintElements.forEach((element, i) => { element.id = 'column-clue-' + i; });
   cellElements = picture.map((_, row) =>
     Array.from({ length: size }, (_, column) => {
       const cell = createCellElement(row, column);
+      cell.setAttribute('aria-describedby', 'row-clue-' + row + ' column-clue-' + column);
       const color = PALETTE[colors[row][column]];
       if (color) cell.style.setProperty('--pixel', color);
       return cell;
     }));
 
   boardElement.style.setProperty('--size', size);
-  boardElement.classList.toggle('large', size === 15);
+  boardElement.classList.toggle('large', size >= 15);
+  boardElement.classList.toggle('giant', size > 15);
   boardElement.replaceChildren(
     document.createElement('div'), // 왼쪽 위 빈 모서리
     ...columnHintElements,
@@ -338,30 +406,56 @@ function openPuzzle(index, customGame = null) {
   saveProgress();
 }
 
+const lineCount = document.getElementById('line-count');
+const lineTotal = document.getElementById('line-total');
+const resultArt = document.getElementById('result-art');
+const resultRecord = document.getElementById('result-record');
+const dragCount = document.getElementById('drag-count');
+
 function updateHint(element, cells, hint) {
-  completedGroups(cells, hint).forEach((done, i) =>
+  if (!element.hasAttribute('role')) element.setAttribute('role', 'group');
+  const groups = completedGroups(cells, hint);
+  groups.forEach((done, i) =>
     element.children[i].classList.toggle('done', done));
+  const direction = element.classList.contains('row') ? '가로' : '세로';
+  const description = direction + ' ' + hint.map((n, i) => n + (groups[i] ? ' 완료' : '')).join(', ');
+  if (element.getAttribute('aria-label') !== description) element.setAttribute('aria-label', description);
+  return groups.every(Boolean);
 }
 
 function render() {
   const board = activeGame.board;
-  const solved = isSolved(board, answerHints);
+  const matches = isSolved(board, answerHints);
+  const solved = !originalGame && matches;
+  trialButton.disabled = solved;
 
   let errors = 0;
   board.forEach((cells, row) => cells.forEach((cell, column) => {
     const element = cellElements[row][column];
-    element.classList.toggle('filled', cell === FILLED);
-    element.classList.toggle('marked', cell === MARKED);
+    const changed = !!originalGame && originalGame.board[row][column] !== cell;
     const error = checking && isMistake(cell, answer[row][column]);
     if (error) errors++;
+    // 드래그 중에는 실제 표시가 바뀐 칸만 접근성 트리와 화면에 반영한다.
+    if (element.renderedCell === cell && element.tentative === changed && element.invalid === error) return;
+    element.renderedCell = cell;
+    element.tentative = changed;
+    element.invalid = error;
+    element.classList.toggle('filled', cell === FILLED);
+    element.classList.toggle('marked', cell === MARKED);
+    element.classList.toggle('note', cell === NOTE);
+    element.classList.toggle('tentative', changed);
     element.classList.toggle('error', error);
     element.setAttribute('aria-invalid', String(error));
-    element.setAttribute('aria-label', `${row + 1}행 ${column + 1}열 ${CELL_LABELS[cell]}`);
+    element.setAttribute('aria-label', `${row + 1}행 ${column + 1}열 ${CELL_LABELS[cell]}${changed ? ' 가설' : ''}`);
   }));
-  rowHintElements.forEach((element, i) =>
-    updateHint(element, board[i], answerHints.rows[i]));
-  columnHintElements.forEach((element, i) =>
-    updateHint(element, board.map(row => row[i]), answerHints.columns[i]));
+  let completed = 0;
+  board.forEach((row, i) => {
+    if (updateHint(rowHintElements[i], row, answerHints.rows[i])) completed++;
+    if (updateHint(columnHintElements[i], board.map(line => line[i]), answerHints.columns[i])) completed++;
+  });
+  lineCount.max = board.length * 2;
+  lineCount.value = completed;
+  lineTotal.textContent = completed + ' / ' + lineCount.max;
 
   const history = activeGame.history;
   undoButton.disabled = !history.undo.length;
@@ -369,23 +463,29 @@ function render() {
   const { hintCount, elapsed } = activeGame.record;
   resetButton.disabled = elapsed === null && !hintCount;
   document.getElementById('hint-count').textContent = hintCount + '회';
-  hintButton.disabled = solved || !!suggestion;
+  hintButton.disabled = matches || !!suggestion;
   checkButton.disabled = solved;
   nextButton.hidden = !!activeGame.custom || !solved || puzzleIndex === PUZZLES.length - 1;
+  viewMosaic.hidden = !solved || !pieces.includes(activeGame.puzzle);
   boardElement.classList.toggle('solved', solved);
   messageElement.textContent = solved ? `완성! 그림은 "${activeGame.puzzle.name}"입니다.` : '';
   if (solved && newRecord) messageElement.textContent += ' 신기록!';
+  if (originalGame && matches) messageElement.textContent = '모든 줄이 맞아요. 가설을 확정하면 완성돼요.';
+  resultArt.replaceChildren();
+  if (solved) resultArt.append(pixelArt(activeGame.puzzle));
+  resultRecord.textContent = solved
+    ? `시간 ${formatTime(elapsed)} · 최고 ${formatTime(activeGame.record.best)} · 힌트 ${hintCount}회` : '';
   if (checking) messageElement.textContent = errors ? '잘못 표시한 칸 ' + errors + '개' : '표시한 칸에 오류가 없어요.';
   const conflicts = checking ? analyzeBoard(board, answerHints).conflicts : [];
   [...rowHintElements, ...columnHintElements].forEach((element, i) => {
     element.classList.toggle('conflict', conflicts.includes(i));
   });
   if (conflicts.length) messageElement.textContent += ' · 모순 ' + conflicts.length + '줄';
-  if (drag && !solved) messageElement.textContent = drag.length + '칸';
 }
 
 // 누른 칸의 상태로 무엇을 할지 정한다. 같은 표시를 다시 누르면 지운다.
 function getNextCell(cell, mark) {
+  if (mark === NOTE && !isUndecided(cell)) return cell;
   return cell === mark ? EMPTY : mark;
 }
 
@@ -394,6 +494,7 @@ function finishDrag() {
   if (!drag) return;
   const { before, to } = drag;
   drag = null;
+  dragCount.hidden = true;
   commit(before, to === FILLED);
 }
 
@@ -403,6 +504,11 @@ function applyDrag(row, column) {
   const dc = column - drag.column;
   if (!drag.axis && (dr || dc)) drag.axis = Math.abs(dc) >= Math.abs(dr) ? 'column' : 'row';
   const horizontal = drag.axis === 'column';
+  const endRow = horizontal ? drag.row : row;
+  const endColumn = horizontal ? column : drag.column;
+  if (drag.endRow === endRow && drag.endColumn === endColumn) return;
+  drag.endRow = endRow;
+  drag.endColumn = endColumn;
   drag.length = Math.abs(horizontal ? dc : dr) + 1;
   // 매번 시작 상태에서 다시 그려 뒤로 끌면 선택 범위도 줄어든다.
   for (let i = 0; i < board.length; i++) {
@@ -412,9 +518,19 @@ function applyDrag(row, column) {
     const start = horizontal ? drag.column : drag.row;
     const end = horizontal ? column : row;
     const selected = i >= Math.min(start, end) && i <= Math.max(start, end);
-    board[r][c] = selected && (drag.erase || original === drag.from) ? drag.to : original;
+    const same = original === drag.from || (isUndecided(original) && isUndecided(drag.from)
+      && (drag.to === FILLED || drag.to === MARKED));
+    board[r][c] = selected && (drag.erase || same) ? drag.to : original;
   }
-  highlight(horizontal ? drag.row : row, horizontal ? column : drag.column);
+  highlight(endRow, endColumn);
+  dragCount.hidden = drag.length < 2;
+  if (!dragCount.hidden) {
+    const rect = cellElements[endRow][endColumn].getBoundingClientRect();
+    dragCount.textContent = drag.length + '칸';
+    dragCount.style.left = rect.left + rect.width / 2 + 'px';
+    // 손가락 위에 표시하되 화면 위쪽에 공간이 없으면 아래로 옮긴다.
+    dragCount.style.top = (rect.top >= 64 ? rect.top - 60 : rect.bottom + 32) + 'px';
+  }
   render();
   if (isSolved(board, answerHints)) finishDrag();
 }
@@ -435,6 +551,7 @@ continuousButton.onclick = () => {
   const enabled = boardElement.classList.toggle('continuous');
   continuousButton.setAttribute('aria-pressed', String(enabled));
   continuousButton.textContent = enabled ? '연속 칠하기 끄기' : '연속 칠하기 켜기';
+  if (enabled) boardElement.parentElement.scrollIntoView({ block: 'nearest' });
 };
 
 boardElement.addEventListener('pointerdown', (event) => {
@@ -444,7 +561,7 @@ boardElement.addEventListener('pointerdown', (event) => {
   }
   const position = getCellPosition(event.target);
   if (!position || (event.button !== 0 && event.button !== 2)) return;
-  if (isSolved(activeGame.board, answerHints)) return;
+  if (!originalGame && isSolved(activeGame.board, answerHints)) return;
   if (drag) return;
   const mark = event.button === 2 ? MARKED : tool;
   // 스크롤인지 알기 전에 첫 칸을 바꾸면 기록과 자동 X까지 남을 수 있다.
@@ -456,8 +573,9 @@ boardElement.addEventListener('pointerdown', (event) => {
 });
 
 function startDrag({ row, column }, mark, pointerId) {
-  clearHint();
   const from = activeGame.board[row][column];
+  if (mark === NOTE && !isUndecided(from)) return;
+  clearHint();
   if (from !== getNextCell(from, mark)) {
     activeGame.record.elapsed ??= 0;
     resumeClock();
@@ -488,23 +606,30 @@ for (const type of ['pointerup', 'pointercancel']) {
       pendingTap = null;
     }
     if (drag?.pointerId === event.pointerId) finishDrag();
-    if (event.pointerType === 'touch') highlight();
   });
 }
 window.addEventListener('blur', finishDrag);
-for (const type of ['pointerover', 'focusin']) {
-  boardElement.addEventListener(type, event => {
+boardElement.addEventListener('pointerover', event => {
+  if (drag || event.pointerType === 'touch') return;
+  const position = getCellPosition(event.target);
+  highlight(position?.row, position?.column);
+});
+boardElement.addEventListener('pointerleave', event => {
+  if (!drag && event.pointerType !== 'touch') highlight();
+});
+boardElement.addEventListener('focusin', event => {
+  if (!drag && event.target.matches(':focus-visible')) {
     const position = getCellPosition(event.target);
-    if (!drag) highlight(position?.row, position?.column);
-  });
-}
-for (const type of ['pointerleave', 'focusout']) {
-  boardElement.addEventListener(type, () => { if (!drag) highlight(); });
-}
+    highlight(position?.row, position?.column);
+  }
+});
+boardElement.addEventListener('focusout', event => {
+  if (!drag && !boardElement.contains(event.relatedTarget) && !matchMedia('(pointer: coarse)').matches) highlight();
+});
 
 document.querySelectorAll('[data-tool]').forEach(button => {
   button.addEventListener('click', () => {
-    tool = Number(button.dataset.tool);
+    tool = button.dataset.tool === NOTE ? NOTE : Number(button.dataset.tool);
     document.querySelectorAll('[data-tool]').forEach(item =>
       item.setAttribute('aria-pressed', String(item === button)));
   });
@@ -512,7 +637,10 @@ document.querySelectorAll('[data-tool]').forEach(button => {
 undoButton.onclick = () => restore('undo', 'redo');
 redoButton.onclick = () => restore('redo', 'undo');
 checkButton.onclick = () => { clearHint(); checking = true; render(); };
-nextButton.onclick = () => openPuzzle(puzzleIndex + 1);
+nextButton.onclick = () => {
+  openPuzzle(puzzleIndex + 1);
+  document.querySelector('.toolbar').scrollIntoView({ block: 'nearest' });
+};
 document.addEventListener('keydown', event => {
   if (document.querySelector('dialog[open]') || !(event.ctrlKey || event.metaKey) || event.altKey) return;
   if (event.code !== 'KeyZ' && event.code !== 'KeyY') return;
@@ -522,6 +650,15 @@ document.addEventListener('keydown', event => {
 });
 
 boardElement.addEventListener('contextmenu', (event) => event.preventDefault());
+
+// 포인터 입력은 이미 처리했으므로 보조기기의 별도 활성화만 받는다.
+boardElement.addEventListener('click', event => {
+  if (event.detail !== 0 || drag || boardElement.parentElement.classList.contains('moving')) return;
+  const position = getCellPosition(event.target);
+  if (!position || (!originalGame && isSolved(activeGame.board, answerHints))) return;
+  startDrag(position, tool, event.pointerId);
+  finishDrag();
+});
 
 boardElement.addEventListener('keydown', (event) => {
   if (boardElement.parentElement.classList.contains('moving')) return;
@@ -539,11 +676,13 @@ boardElement.addEventListener('keydown', (event) => {
     case 'ArrowRight': focusCell(row, Math.min(column + 1, last)); break;
     case 'Space':
     case 'Enter':
+    case 'KeyQ':
     case 'KeyX':
-      if (!drag && !event.repeat && !isSolved(board, answerHints)) {
+      if (!drag && !event.repeat && (originalGame || !isSolved(board, answerHints))) {
         const before = snapshot();
-        board[row][column] = getNextCell(board[row][column], event.code === 'KeyX' ? MARKED : FILLED);
-        commit(before, board[row][column] === FILLED);
+        const mark = event.code === 'KeyQ' ? NOTE : event.code === 'KeyX' ? MARKED : FILLED;
+        board[row][column] = getNextCell(board[row][column], mark);
+        commit(before, mark === FILLED && board[row][column] === FILLED);
       }
       break;
     default: return;
@@ -566,6 +705,9 @@ resetDialog.addEventListener('close', () => {
 
 const difficultyFilter = document.getElementById('difficulty');
 const categoryFilter = document.getElementById('category');
+const favoritesOnly = document.getElementById('favorites-only');
+const favoriteWarning = document.getElementById('favorite-warning');
+favoritesOnly.onchange = renderStages;
 const completionButtons = document.querySelectorAll('#stage-filters button');
 let completionFilter = '';
 
@@ -643,6 +785,8 @@ document.getElementById('apply-hint').onclick = () => {
 };
 
 function renderStages() {
+  favoriteWarning.hidden = warning.hidden;
+  favoriteWarning.textContent = warning.textContent;
   // 다시 하거나 완성을 되돌려도 이전에 달성한 기록은 남는다.
   const completed = records.filter(record => record.best !== null).length;
   const progress = document.getElementById('stage-progress');
@@ -655,39 +799,140 @@ function renderStages() {
     const done = records[index].best !== null;
     if (difficultyFilter.value && difficultyFilter.value !== difficulty) return;
     if (categoryFilter.value && categoryFilter.value !== category) return;
-    if (completionFilter && (completionFilter === 'completed') !== done) return;
-    const button = document.createElement('button');
+    if (favoritesOnly.checked && !records[index].favorite) return;
+    if (completionFilter === 'completed' && !done || completionFilter === 'unfinished' && done) return;
     const board = boards[index];
     const solved = isSolved(board, getHints(pictureToBoard(picture)));
-    const state = solved ? '완성' : done ? '다시 풀기' : records[index].elapsed !== null ? '진행 중' : '시작 전';
+    // 실행 취소로 판을 모두 비워도 타이머는 남으므로 실제 표시를 확인한다.
+    const playing = !solved && board.some(row => row.some(cell => cell !== EMPTY));
+    if (completionFilter === 'playing' && !playing) return;
+    const state = solved ? '완성' : playing ? '진행 중' : done ? '다시 풀기' : '시작 전';
+    const card = document.createElement('div');
+    const button = document.createElement('button');
     const label = document.createElement('strong');
     label.textContent = '스테이지 ' + String(index + 1).padStart(2, '0');
     const detail = document.createElement('span');
-    detail.textContent = (done ? name : category) + ' · ' + state;
-    button.append(label, difficulty + ' · ' + picture.length + '×' + picture.length, detail);
-    const best = document.createElement('span');
-    best.textContent = '최고 ' + formatTime(records[index].best);
-    button.append(best);
+    detail.textContent = (done ? name : category) + ' · ' + picture.length + '×' + picture.length;
+    const level = document.createElement('span');
+    level.className = 'badge';
+    level.textContent = difficulty;
+    const status = document.createElement('strong');
+    status.className = 'stage-state';
+    status.textContent = state;
+    button.append(label, level, detail, status);
+    if (done) button.append('최고 ' + formatTime(records[index].best));
     if (records[index].unassisted) button.append(makeBadge());
     if (!activeGame.custom && index === puzzleIndex) button.setAttribute('aria-current', 'true');
     button.onclick = () => {
       document.getElementById('stages').close();
       openPuzzle(index);
     };
-    stageList.append(button);
+    const star = document.getElementById('favorite-template').content.firstElementChild.cloneNode(true);
+    star.setAttribute('aria-label', label.textContent + ' 즐겨찾기');
+    star.setAttribute('aria-pressed', String(records[index].favorite));
+    star.onclick = () => {
+      const record = records[index];
+      record.favorite = !record.favorite;
+      saveProgress();
+      if (!warning.hidden) {
+        record.favorite = !record.favorite;
+        favoriteWarning.textContent = warning.textContent;
+        favoriteWarning.hidden = false;
+        return;
+      }
+      favoriteWarning.hidden = true;
+      star.setAttribute('aria-pressed', String(record.favorite));
+      if (favoritesOnly.checked) {
+        const neighbor = card.nextElementSibling ?? card.previousElementSibling;
+        card.remove();
+        (neighbor?.querySelector('.favorite') ?? favoritesOnly).focus();
+        updateStageCount();
+      }
+    };
+    card.append(button, star);
+    stageList.append(card);
   });
-  const count = stageList.childElementCount;
-  document.getElementById('stage-count').textContent = count
-    ? `퍼즐 ${count}개` : '조건에 맞는 퍼즐이 없어요. 필터를 바꿔 보세요.';
+  updateStageCount();
   stageList.scrollTop = 0;
 }
 
+function updateStageCount() {
+  const count = stageList.childElementCount;
+  const empty = favoritesOnly.checked && !records.some(record => record.favorite)
+    ? '즐겨찾기가 없어요. 전체 목록에서 별을 눌러 보세요.' : '조건에 맞는 퍼즐이 없어요. 필터를 바꿔 보세요.';
+  document.getElementById('stage-count').textContent = count ? `퍼즐 ${count}개` : empty;
+}
+
+const packsDialog = document.getElementById('packs');
+
+function renderPacks() {
+  const sea = document.getElementById('sea-pack');
+  const magic = document.getElementById('magic-pack');
+  const mosaic = document.getElementById('mosaic');
+  for (const group of [sea, magic, mosaic]) group.replaceChildren();
+  let completed = 0;
+  PUZZLES.forEach((puzzle, index) => {
+    const piece = pieces.indexOf(puzzle);
+    if (piece < 0 && puzzle.picture.length <= 15) return;
+    const button = document.createElement('button');
+    const done = records[index].best !== null;
+    const started = boards[index].some(row => row.some(cell => cell !== EMPTY));
+    const state = done ? '완료' : started ? '진행 중' : '시작 전';
+    button.onclick = () => {
+      packsDialog.close();
+      openPuzzle(index);
+      document.querySelector('.toolbar').scrollIntoView({ block: 'nearest' });
+    };
+    if (!activeGame.custom && puzzleIndex === index) button.setAttribute('aria-current', 'true');
+    if (piece >= 0) {
+      button.setAttribute('aria-label', `${piece + 1}번째 조각 · ${state}`);
+      if (done) {
+        completed++;
+        button.append(pixelArt(puzzle));
+      } else {
+        button.textContent = piece + 1;
+        if (started) button.append(' 진행 중');
+      }
+      mosaic.append(button);
+    } else {
+      const title = document.createElement('strong');
+      title.textContent = done ? puzzle.name : '스테이지 ' + (index + 1);
+      const size = puzzle.picture.length;
+      const detail = document.createElement('span');
+      detail.textContent = `${size}×${size} · ${puzzle.difficulty}` + (started || done ? ' · ' + state : '');
+      button.append(title, detail);
+      (puzzle.category === '바다 탐험' ? sea : magic).append(button);
+    }
+  });
+  document.getElementById('piece-count').textContent = completed + ' / ' + pieces.length;
+  document.getElementById('piece-guide').textContent = completed === pieces.length
+    ? '새벽 비행 완성! 조각을 누르면 다시 볼 수 있어요.'
+    : '원하는 5×5 조각부터 풀어 20×20 그림을 완성하세요.';
+}
+
+const more = document.getElementById('more');
+document.addEventListener('click', event => {
+  if (!more.contains(event.target)) more.open = false;
+});
+more.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    more.open = false;
+    more.querySelector('summary').focus();
+  }
+});
+
 document.querySelectorAll('[data-dialog]').forEach(button => {
   button.onclick = () => {
+    if (more.open) {
+      more.open = false;
+      more.querySelector('summary').focus();
+    }
     pauseGame();
     if (button.dataset.dialog === 'stages') renderStages();
     if (button.dataset.dialog === 'gallery') renderGallery();
     if (button.dataset.dialog === 'statistics') renderStatistics();
+    if (button.dataset.dialog === 'calendar') renderCalendar(new Date());
+    if (button.dataset.dialog === 'packs') renderPacks();
     document.getElementById(button.dataset.dialog).showModal();
     if (button.dataset.dialog === 'stages') {
       stageList.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
@@ -765,6 +1010,7 @@ function updatePractice() {
 
 function drawPractice() {
   const size = practiceBoard[0].length;
+  practice.classList.toggle('giant', size > 15);
   practice.style.setProperty('--size', size);
   practice.replaceChildren();
   if (practiceHints.columns.length) practice.append(document.createElement('div'));
@@ -819,17 +1065,11 @@ function openLesson(demo) {
   forward.textContent = '다음';
   if (demo) {
     practiceHints = answerHints;
-    const board = createEmptyBoard(answer.length);
-    steps = [];
-    while (!isSolved(board, practiceHints)) {
-      const { step } = analyzeBoard(board, practiceHints);
-      if (!step) {
-        messageElement.textContent = '논리만으로 시연을 끝낼 수 없어요.';
-        resumeClock();
-        return;
-      }
-      steps.push(step);
-      board[step.row][step.column] = step.value;
+    steps = demoSteps(practiceHints);
+    if (!steps) {
+      messageElement.textContent = '논리만으로 시연을 끝낼 수 없어요.';
+      resumeClock();
+      return;
     }
     showDemo(0);
   } else showLesson(0);
@@ -868,14 +1108,63 @@ function announce(text) {
 
 function updateDaily() {
   today = localDay();
-  todayButton.textContent = stats.last === today ? '오늘 완료' : '오늘의 퍼즐';
+  todayButton.textContent = stats.days.includes(today) ? '오늘 완료' : '오늘의 퍼즐';
 }
+
+const calendar = document.getElementById('calendar');
+const previousMonth = document.getElementById('prev-month');
+const nextMonth = document.getElementById('next-month');
+let calendarMonth;
+
+function renderCalendar(date) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  calendarMonth = new Date(year, month, 1);
+  const first = localDay(calendarMonth);
+  const end = localDay(new Date(year, month + 1, 1));
+  const now = localDay();
+  const days = new Set(stats.days);
+  const grid = document.getElementById('calendar-grid');
+  document.getElementById('month-title').textContent = `${year}년 ${month + 1}월`;
+  nextMonth.disabled = end > now;
+  grid.replaceChildren();
+  for (const weekday of '일월화수목금토') {
+    const label = document.createElement('small');
+    label.textContent = weekday;
+    grid.append(label);
+  }
+  let completed = 0;
+  for (let day = first; day < end; day++) {
+    const cell = document.createElement('span');
+    const number = day - first + 1;
+    if (day === first) cell.style.gridColumnStart = calendarMonth.getDay() + 1;
+    if (day === now) cell.setAttribute('aria-current', 'date');
+    const done = days.has(day);
+    if (done) completed++;
+    const state = done ? '완료' : day > now ? '예정' : day < stats.trackingFrom ? '기록 없음' : '미완료';
+    cell.dataset.state = state;
+    cell.textContent = number;
+    cell.title = number + '일 · ' + state;
+    cell.setAttribute('role', 'img');
+    cell.setAttribute('aria-label', cell.title);
+    grid.append(cell);
+  }
+  document.getElementById('month-summary').textContent =
+    `이달 완료 ${completed}일 · 현재 연속 ${currentStreak(stats, now)}일 · 최장 ${stats.longest}일`;
+}
+
+previousMonth.onclick = () => renderCalendar(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1));
+nextMonth.onclick = () => renderCalendar(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1));
+document.getElementById('play-today').onclick = () => {
+  calendar.close();
+  todayButton.click();
+};
 
 todayButton.onclick = () => {
   updateDaily();
   const index = dailyIndex(today, PUZZLES.length);
   openPuzzle(index);
-  if (stats.last === today) announce('오늘의 퍼즐을 완성했어요. 내일 새 퍼즐이 열려요.');
+  if (stats.days.includes(today)) announce('오늘의 퍼즐을 완성했어요. 내일 새 퍼즐이 열려요.');
   else if (isSolved(boards[index], answerHints)) announce('이미 완성한 판이에요. 다시 하기를 눌러 오늘의 기록에 도전하세요.');
   else announce('오늘의 퍼즐 · 스테이지 ' + (index + 1));
 };
@@ -1013,6 +1302,7 @@ setInterval(() => {
     updateDaily();
     notice.hidden = true;
     if (document.getElementById('statistics').open) renderStatistics();
+    if (calendar.open) renderCalendar(new Date());
   }
 }, 250);
 loadProgress();

@@ -54,7 +54,24 @@ const puzzleCode = (() => {
     return item;
   }
 
-  return { puzzle, inspect, encode, decode };
+  function shareLink(code, address) {
+    const page = new URL(address);
+    // 파일 경로에는 사용자 폴더명이 들어갈 수 있으므로 공개 주소로만 공유한다.
+    const base = page.protocol === 'file:' ? 'https://the-factman.github.io/nemo-nemo/' : page.origin + page.pathname;
+    return base + '#puzzle=' + code;
+  }
+
+  function readShare(input) {
+    const value = input.trim();
+    if (!/^https?:\/\//i.test(value)) return decode(value);
+    if (!URL.canParse(value)) throw new Error('공유 링크 전체를 확인해 주세요.');
+    const hash = new URL(value).hash;
+    if (!hash.startsWith('#puzzle=')) throw new Error('퍼즐 정보가 없는 링크예요.');
+    // 주소를 방문하지 않고 링크에 담긴 코드만 기존 검사로 확인한다.
+    return decode(hash.slice(8));
+  }
+
+  return { puzzle, inspect, encode, decode, shareLink, readShare };
 })();
 
 if (typeof module !== 'undefined') module.exports = puzzleCode;
